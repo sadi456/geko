@@ -3,7 +3,8 @@ import {
   parseCSV, toTable, guessMapping, rememberMapping, applyMapping, metricsFromMapping,
   buildBoard, formatValue, findTeam, ROLES,
 } from './core.js';
-import { PALETTE, defaultLayout, TILE_NAMES, inkFor } from './defaults.js';
+import { PALETTE, defaultLayout, inkFor } from './defaults.js';
+import { tileLabel, clashes } from './layout.js';
 import { load, save, pins, PinError, detectMode } from './store.js';
 import { demoState, sampleRows, SAMPLE_HEADERS } from './demo.js';
 
@@ -428,73 +429,20 @@ $('#logo-file').addEventListener('change', async (e) => {
 });
 $('#logo-clear').addEventListener('click', () => { draft.config.branding.logo = ''; renderBranding(); touch(); });
 
-/* ---------- LAYOUT ---------- */
-function tileLabel(t) {
-  if (t.type === 'team') return draft.config.teams[t.ref]?.name || `Team ${Number(t.ref) + 1} (none set)`;
-  if (t.type === 'award') return draft.config.awards[t.ref]?.title || `Award ${Number(t.ref) + 1} (none set)`;
-  return TILE_NAMES[t.type];
-}
-function refOptions(t) {
-  const list = t.type === 'team' ? draft.config.teams.map((x) => x.name) : t.type === 'award' ? draft.config.awards.map((x) => x.title) : null;
-  if (!list) return '—';
-  return `<select data-f="ref" aria-label="Which one">${list.map((n, i) => `<option value="${i}"${i === Number(t.ref) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
-}
+/* ---------- LAYOUT (editing happens on the TV board) ---------- */
 function renderLayout() {
-  const L = draft.config.layout;
-  $('#layout-table tbody').innerHTML = L.map((t, i) => `
-    <tr data-i="${i}" class="${t.show ? '' : 'off'}">
-      <td><input type="checkbox" data-f="show" ${t.show ? 'checked' : ''} aria-label="Show ${esc(tileLabel(t))}"></td>
-      <td>${esc(TILE_NAMES[t.type])}</td>
-      <td>${refOptions(t)}</td>
-      <td><input type="number" data-f="col" min="1" max="5" value="${t.col}" aria-label="Column"></td>
-      <td><input type="number" data-f="row" min="1" max="6" value="${t.row}" aria-label="Row"></td>
-      <td><input type="number" data-f="w" min="1" max="5" value="${t.w}" aria-label="Width"></td>
-      <td><input type="number" data-f="h" min="1" max="6" value="${t.h}" aria-label="Height"></td>
-      <td><button class="icon-btn" type="button" data-del="${i}" aria-label="Remove tile">✕</button></td>
-    </tr>`).join('');
-  renderMini();
-}
-function renderMini() {
-  const used = new Map();
-  const shown = draft.config.layout.filter((t) => t.show);
-  for (const t of shown) for (let c = t.col; c < t.col + t.w; c++) for (let r = t.row; r < t.row + t.h; r++) used.set(`${c},${r}`, (used.get(`${c},${r}`) || 0) + 1);
-  $('#mini').innerHTML = shown.map((t) => {
-    let clash = false;
-    for (let c = t.col; c < t.col + t.w; c++) for (let r = t.row; r < t.row + t.h; r++) if (used.get(`${c},${r}`) > 1) clash = true;
-    const bg = t.type === 'team' ? draft.config.teams[t.ref]?.colour : null;
+  const cfg = draft.config;
+  const bad = clashes(cfg.layout);
+  $('#mini').innerHTML = cfg.layout.filter((t) => t.show).map((t) => {
+    const bg = t.type === 'team' ? cfg.teams[t.ref]?.colour : null;
     const style = `grid-column:${t.col} / span ${t.w};grid-row:${t.row} / span ${t.h};${bg ? `background:${bg};color:${inkFor(bg)}` : ''}`;
-    return `<div class="${clash ? 'clash' : ''}" style="${style}" title="${clash ? 'Overlaps another tile' : ''}">${esc(tileLabel(t))}</div>`;
+    return `<div class="${bad.has(t.id) ? 'clash' : ''}" style="${style}">${esc(tileLabel(cfg, t))}</div>`;
   }).join('') + '<div class="bar">Title bar and clock</div>';
 }
-$('#layout-table').addEventListener('input', (e) => {
-  const tr = e.target.closest('tr');
-  const f = e.target.dataset.f;
-  if (!tr || !f) return;
-  const t = draft.config.layout[Number(tr.dataset.i)];
-  if (f === 'show') { t.show = e.target.checked; tr.classList.toggle('off', !t.show); }
-  else if (f === 'ref') t.ref = Number(e.target.value);
-  else {
-    const max = f === 'col' || f === 'w' ? 5 : 6;
-    t[f] = clampNum(e.target.value, 1, max, 1);
-    if (f === 'col' || f === 'w') t.w = Math.min(t.w, 6 - t.col);
-    if (f === 'row' || f === 'h') t.h = Math.min(t.h, 7 - t.row);
-  }
-  renderMini(); touch();
-});
-$('#layout-table').addEventListener('click', (e) => {
-  const i = e.target.closest('[data-del]')?.dataset.del;
-  if (i === undefined) return;
-  draft.config.layout.splice(Number(i), 1);
-  renderLayout(); touch();
-});
-$('#new-tile').innerHTML = Object.entries(TILE_NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-$('#add-tile').addEventListener('click', () => {
-  const type = $('#new-tile').value;
-  draft.config.layout.push({ id: `${type}-${Date.now()}`, type, ref: 0, col: 1, row: 1, w: 1, h: 1, show: true });
-  renderLayout(); touch();
-  toast('Tile added at column 1, row 1. Set its place in the table.');
-});
 $('#reset-layout').addEventListener('click', () => { draft.config.layout = defaultLayout(); renderLayout(); touch(); });
+$('#edit-layout').addEventListener('click', (e) => {
+  if (dirty()) { e.preventDefault(); toast('Save or undo your other changes first.', true); }
+});
 
 /* ---------- ACCESS ---------- */
 function renderAccess() {

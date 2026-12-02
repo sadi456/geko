@@ -137,18 +137,22 @@
 
   <!-- LAYOUT -->
   <details class="panel more" id="layout">
-    <summary class="panel-head"><h2>Layout</h2><p class="muted">The TV screen is a grid of 5 columns and 6 rows. Place each tile by its column, row, width and height.</p></summary>
+    <summary class="panel-head"><h2>Layout</h2><p class="muted">Move, resize, add and hide tiles by dragging them on the TV board.</p></summary>
     <div class="layout-split">
-      <div class="table-scroll"><table class="grid-table" id="layout-table">
-        <thead><tr><th>Show</th><th>Tile</th><th>Shows</th><th>Column</th><th>Row</th><th>Width</th><th>Height</th><th></th></tr></thead>
-        <tbody></tbody>
-      </table></div>
-      <div class="mini" id="mini" aria-label="Layout preview"></div>
-    </div>
-    <div class="row-actions">
-      <label class="field inline"><span class="sr">Tile type</span><select id="new-tile"></select></label>
-      <button class="btn ghost" type="button" id="add-tile">Add tile</button>
-      <button class="btn ghost" type="button" id="reset-layout">Reset to the standard layout</button>
+      <div class="mini" id="mini" aria-label="Current layout"></div>
+      <div class="layout-help">
+        <p>Open the board in edit mode, then:</p>
+        <ul>
+          <li>Drag a tile to move it.</li>
+          <li>Drag its bottom-right corner to resize it.</li>
+          <li>Press ✕ to hide a tile, or drag a hidden one in from the tray.</li>
+          <li>Press <strong>Save</strong> and every TV updates.</li>
+        </ul>
+        <div class="row-actions">
+          <a class="btn primary" href="index.html#edit" id="edit-layout">Edit layout on the board</a>
+          <button class="btn ghost" type="button" id="reset-layout">Reset to the standard layout</button>
+        </div>
+      </div>
     </div>
   </details>
 

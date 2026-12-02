@@ -137,7 +137,10 @@ input[type="color"] { padding: 2px; width: 52px; height: 38px; }
 .preview .num { font-variant-numeric: tabular-nums; font-weight: 650; }
 .warn-text { color: var(--danger); }
 
-.layout-split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr); gap: 16px; align-items: start; }
+.layout-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(220px, 1fr); gap: 22px; align-items: start; }
+.layout-help { display: flex; flex-direction: column; gap: 10px; }
+.layout-help p, .layout-help ul { margin: 0; }
+.layout-help ul { padding-left: 18px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
 .mini { aspect-ratio: 16 / 9; max-width: 100%; border-radius: 12px; background: #11151f; padding: 6px; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(6, 1fr) 0.6fr; gap: 4px; }
 .mini div { border-radius: 4px; background: rgb(255 255 255 / 0.14); color: #fff; font-size: 10px; padding: 3px 5px; overflow: hidden; line-height: 1.15; }
 .mini .bar { grid-column: 1 / -1; grid-row: 7; background: rgb(255 255 255 / 0.06); }

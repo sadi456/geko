@@ -8,8 +8,11 @@ Office TV leaderboards from a spreadsheet upload. Drop in a CSV or Excel export,
 
 | Page | What it does |
 | --- | --- |
-| `index.html` (TV board) | Team race, team cards, Top 10 and a row of awards, with a footer showing the logo, title, Now/Next from the schedule, and the clock. Bottom 5, rules, winning team and in-the-lead tiles can be switched on in Layout. Fits any screen size, hides the cursor, keeps the screen awake, and checks for new data every 10 seconds. Locked with a PIN. |
+| `index.html` (TV board) | Team race, team cards, Top 10 and a row of awards, with a footer showing the logo, title, Now/Next from the schedule, and the clock. Bottom 5, rules, winning team and in-the-lead tiles can be added from the layout editor. Fits any screen size, hides the cursor, keeps the screen awake, and checks for new data every 10 seconds. Locked with a PIN. |
 | `admin.html` (Settings) | Three steps: upload a file (CSV, Excel, or pasted cells), check the columns, press **Show on TVs**. Teams, scoring rules, awards, event info, look (logo, colours, title), layout and access fold away under More settings. Locked with an admin PIN. |
+
+### Editing the layout
+Move the mouse over the TV board and press **Edit layout** (admin PIN). Drag tiles to move them, drag a corner to resize, press ✕ to hide, and drag hidden tiles in from the tray. Tiles snap to a 5x6 grid and overlaps are flagged before saving. **Save** updates every TV.
 
 ### How uploads are sorted out
 - Finds the header row even with title rows above it.
@@ -44,6 +47,8 @@ For local testing of the hosted version, put `VIEW_PIN=…` and `ADMIN_PIN=…` 
 ## Code map
 - `public/js/core.js` file parsing, column matching, scoring, rankings (no DOM, unit tested)
 - `public/js/tv.js` TV board
+- `public/js/editor.js` drag-and-drop layout editing
+- `public/js/layout.js` grid helpers (snapping, overlaps, free space)
 - `public/js/admin.js` Settings page
 - `public/js/store.js` saving and loading (server or browser)
 - `public/js/defaults.js` default settings and layout

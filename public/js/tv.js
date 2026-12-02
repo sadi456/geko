@@ -3,6 +3,7 @@ import { buildBoard, formatValue } from './core.js';
 import { TILE_NAMES } from './defaults.js';
 import { load, watch, pins, PinError, detectMode } from './store.js';
 import { demoState } from './demo.js';
+import { setupEditor } from './editor.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -12,6 +13,7 @@ let lastOk = Date.now();
 let prevScores = new Map();
 let prevRace = new Map();
 let stopWatch = null;
+let editing = false;
 
 /* ---------- Scaling the 1920x1080 stage to the screen ---------- */
 function fit() {
@@ -222,6 +224,7 @@ function applyBranding() {
 function render() {
   if (!state) return;
   applyBranding();
+  const prev = editing ? $('#grid').querySelector('[data-id].grabbed')?.dataset.id : null;
   const board = buildBoard(state);
   const grid = $('#grid');
   const frag = document.createDocumentFragment();
@@ -230,7 +233,8 @@ function render() {
     const out = RENDER[t.type](board, t);
     if (!out) continue;
     const el = document.createElement('article');
-    el.className = `tile ${out.cls || ''}`;
+    el.className = `tile ${out.cls || ''}${t.id === prev ? ' grabbed' : ''}`;
+    el.dataset.id = t.id;
     el.setAttribute('aria-label', TILE_NAMES[t.type] || t.type);
     el.style.cssText = `grid-column:${t.col} / span ${t.w};grid-row:${t.row} / span ${t.h};${out.style || ''}`;
     el.innerHTML = out.html;
@@ -287,8 +291,10 @@ function setupPinPad() {
 /* ---------- Loading ---------- */
 async function refresh(force = false) {
   try {
+    if (editing) return;
     const next = await load('view', demoState, force || !state ? null : state.version);
     lastOk = Date.now();
+    if (editing) return;
     $('#pin').hidden = true;
     if (next) {
       state = next;
@@ -324,6 +330,13 @@ async function keepAwake() {
   try { await navigator.wakeLock?.request('screen'); } catch { /* not allowed here */ }
 }
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && keepAwake());
+
+setupEditor({
+  getState: () => state,
+  show: (st) => { state = st; render(); },
+  setEditing: (on) => { editing = on; document.body.classList.toggle('editing', on); },
+  done: () => refresh(true),
+});
 
 fit();
 setupPinPad();
