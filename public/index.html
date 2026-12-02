@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Geko TV Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/tv.css">
+</head>
+<body>
+<div id="viewport">
+  <main id="stage" aria-live="polite">
+    <section id="grid"></section>
+    <footer id="bar">
+      <div id="logo" aria-hidden="true"></div>
+      <div class="titles"><h1 id="title"></h1><p id="subtitle"></p></div>
+      <p id="nownext"></p>
+      <p id="status"></p>
+      <time id="clock"></time>
+    </footer>
+  </main>
+</div>
+
+<div id="pin" class="pin" hidden>
+  <form id="pin-form" class="pin-card" autocomplete="off">
+    <p class="pin-brand">Geko</p>
+    <h2 id="pin-title">Enter the PIN to open this board</h2>
+    <input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" aria-label="PIN" autofocus>
+    <p id="pin-error" class="pin-error" role="alert"></p>
+    <div class="pin-pad" id="pin-pad"></div>
+    <button type="submit" class="pin-go">Open board</button>
+    <p class="pin-hint">This TV remembers the PIN until you sign out on the Settings page.</p>
+  </form>
+</div>
+
+<a id="settings-link" href="admin.html" title="Settings">Settings</a>
+<script type="module" src="js/tv.js"></script>
+</body>
+</html>

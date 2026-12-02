@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Geko Settings</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="index.html" title="Open the TV board"><span class="brand-mark">GK</span>Geko</a>
+    <a class="btn ghost" href="index.html" id="open-tv">Open TV board</a>
+  </div>
+</header>
+
+<main class="wrap" id="app" hidden>
+  <p class="mode-note" id="mode-note"></p>
+
+  <!-- DATA: three steps -->
+  <section class="panel hero" id="data">
+    <div class="panel-head">
+      <h1>Update the TVs</h1>
+      <p id="data-summary" class="muted"></p>
+    </div>
+    <ol class="steps" aria-label="Steps">
+      <li id="step-1" class="on"><span>1</span>Upload your file</li>
+      <li id="step-2"><span>2</span>Check the columns</li>
+      <li id="step-3"><span>3</span>Show on TVs</li>
+    </ol>
+    <label class="drop" id="drop" for="file">
+      <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods" hidden>
+      <strong>Drop a CSV or Excel file here</strong>
+      <span>or click to choose one. You can also paste cells from a spreadsheet.</span>
+    </label>
+    <div class="row-actions quiet">
+      <button class="link" type="button" id="use-sample">Try it with example data</button>
+      <button class="link danger" type="button" id="clear-data">Clear all scores</button>
+    </div>
+    <div id="mapper" hidden>
+      <div class="mapper-head">
+        <p class="muted">Geko matched each column. Change anything that looks wrong; it remembers your choices next time.</p>
+        <label class="check small"><input type="checkbox" id="map-advanced"> More options</label>
+      </div>
+      <div class="table-scroll"><table class="grid-table" id="map-table">
+        <thead><tr><th>Column in your file</th><th>Example</th><th>Use as</th><th>Name on screen</th><th class="adv">Combine rows by</th><th class="adv">Shown as</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div class="preview" id="import-preview"></div>
+      <div class="row-actions">
+        <button class="btn primary big" type="button" id="apply-import">Show on TVs</button>
+        <button class="btn ghost" type="button" id="cancel-import">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <h2 class="more-title">More settings</h2>
+
+  <!-- TEAMS -->
+  <details class="panel more" id="teams">
+    <summary class="panel-head"><h2>Teams</h2>
+      <p class="muted">Team names must match the team column in your file. Geko adds new teams it finds automatically.</p></summary>
+    <div class="table-scroll"><table class="grid-table" id="team-table">
+      <thead><tr><th>Team name</th><th>Colour label</th><th>Colour</th><th>Captain</th><th>Players before data arrives (one per line)</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="row-actions"><button class="btn ghost" type="button" id="add-team">Add team</button></div>
+  </details>
+
+  <!-- SCORING -->
+  <details class="panel more" id="scoring">
+    <summary class="panel-head"><h2>Scoring</h2>
+      <p class="muted">How each person’s points are worked out.</p></summary>
+    <fieldset class="choice">
+      <legend class="sr">Points source</legend>
+      <label><input type="radio" name="score-mode" id="mode-rules" value="rules"> Work out points from these rules</label>
+      <label><input type="radio" name="score-mode" id="mode-column" value="column"> Use the Points column from my file</label>
+      <label><input type="radio" name="score-mode" id="mode-metric" value="metric"> Rank by one measure: <select id="score-metric" aria-label="Measure to rank by"></select></label>
+    </fieldset>
+    <div class="table-scroll"><table class="grid-table" id="rule-table">
+      <thead><tr><th>Measure</th><th>What it’s for</th><th>Points</th><th>For every</th><th>Max points</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="muted small">Example: Dials, 1 point for every 100. Talk time is counted in minutes, so 1 point for every 60 with a max of 2.</p>
+    <div class="row-actions"><button class="btn ghost" type="button" id="add-rule">Add rule</button></div>
+  </details>
+
+  <!-- AWARDS -->
+  <details class="panel more" id="awards">
+    <summary class="panel-head"><h2>Awards</h2>
+      <p class="muted">Each award shows whoever has the highest value for a measure.</p></summary>
+    <div class="table-scroll"><table class="grid-table" id="award-table">
+      <thead><tr><th>Award title</th><th>Measure</th><th>Shown as</th><th>After the number</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="row-actions"><button class="btn ghost" type="button" id="add-award">Add award</button></div>
+  </details>
+
+  <!-- EVENT -->
+  <details class="panel more" id="event">
+    <summary class="panel-head"><h2>Event</h2></summary>
+    <div class="form-grid">
+      <label class="field wide"><span>Rules and points (one per line)</span><textarea id="rules-text" rows="6"></textarea></label>
+      <label class="field wide"><span>Schedule (one per line, start with the time, e.g. 10:00–12:30 Morning outreach)</span><textarea id="schedule-text" rows="6"></textarea></label>
+      <label class="field"><span>Top list size</span><input type="number" id="top-count" min="3" max="20"></label>
+      <label class="field"><span>Bottom list size</span><input type="number" id="bottom-count" min="0" max="10"></label>
+      <label class="field"><span>TVs check for updates every (seconds)</span><input type="number" id="refresh-seconds" min="3" max="300"></label>
+      <label class="check"><input type="checkbox" id="reveal-winner"> Reveal the winning team on screen</label>
+    </div>
+  </details>
+
+  <!-- BRANDING -->
+  <details class="panel more" id="branding">
+    <summary class="panel-head"><h2>Look</h2><p class="muted">Swap these for each client or event.</p></summary>
+    <div class="form-grid">
+      <label class="field"><span>Event title</span><input type="text" id="b-title"></label>
+      <label class="field"><span>Subtitle (team, office or date)</span><input type="text" id="b-subtitle"></label>
+      <div class="field">
+        <span>Logo</span>
+        <div class="logo-row">
+          <div class="logo-preview" id="logo-preview"></div>
+          <label class="btn ghost" for="logo-file">Upload logo<input type="file" id="logo-file" accept="image/*" hidden></label>
+          <button class="btn ghost" type="button" id="logo-clear">Remove</button>
+        </div>
+      </div>
+      <label class="field"><span>Letters when there is no logo</span><input type="text" id="b-logotext" maxlength="4"></label>
+      <label class="field colour"><span>Background</span><input type="color" id="b-bg"></label>
+            <label class="field colour"><span>Card colour</span><input type="color" id="b-panel"></label>
+      <label class="field colour"><span>Accent</span><input type="color" id="b-accent"></label>
+      <label class="field colour"><span>Text</span><input type="color" id="b-text"></label>
+      <label class="check"><input type="checkbox" id="b-clock24"> 24-hour clock</label>
+    </div>
+  </details>
+
+  <!-- LAYOUT -->
+  <details class="panel more" id="layout">
+    <summary class="panel-head"><h2>Layout</h2><p class="muted">Move, resize, add and hide tiles by dragging them on the TV board.</p></summary>
+    <div class="layout-split">
+      <div class="mini" id="mini" aria-label="Current layout"></div>
+      <div class="layout-help">
+        <p>Open the board in edit mode, then:</p>
+        <ul>
+          <li>Drag a tile to move it.</li>
+          <li>Drag its bottom-right corner to resize it.</li>
+          <li>Press ✕ to hide a tile, or drag a hidden one in from the tray.</li>
+          <li>Press <strong>Save</strong> and every TV updates.</li>
+        </ul>
+        <div class="row-actions">
+          <a class="btn primary" href="index.html#edit" id="edit-layout">Edit layout on the board</a>
+          <button class="btn ghost" type="button" id="reset-layout">Reset to the standard layout</button>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <!-- ACCESS -->
+  <details class="panel more" id="access">
+    <summary class="panel-head"><h2>Access and backup</h2></summary>
+    <div id="access-body"></div>
+    <div class="row-actions">
+      <button class="btn ghost" type="button" id="export">Download a backup</button>
+      <label class="btn ghost" for="import-file">Restore a backup<input type="file" id="import-file" accept=".json" hidden></label>
+      <button class="btn ghost" type="button" id="sign-out">Sign out on this device</button>
+    </div>
+  </details>
+</main>
+
+<div class="savebar" id="savebar" hidden>
+  <div class="savebar-inner">
+    <p id="save-msg">You have changes that the TVs aren’t showing yet.</p>
+    <button class="btn ghost" type="button" id="discard">Undo changes</button>
+    <button class="btn primary" type="button" id="save">Save and update TVs</button>
+  </div>
+</div>
+
+<div class="gate" id="gate" hidden>
+  <form class="gate-card" id="gate-form" autocomplete="off">
+    <h1>Geko settings</h1>
+    <p class="muted">Enter the admin PIN to change the board.</p>
+    <label class="field"><span>Admin PIN</span><input type="password" id="gate-pin" inputmode="numeric" autocomplete="current-password"></label>
+    <p class="error" id="gate-error" role="alert"></p>
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>
