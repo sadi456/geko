@@ -162,7 +162,8 @@ export function guessMapping(headers, rows, saved = {}) {
   }
   // Fallback: no obvious name column -> first text column.
   if (!haveName) {
-    const firstText = headers.find((h) => mapping[h].role === 'ignore');
+    const looksLikeDate = (h) => rows.slice(0, 5).some((r) => /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}/.test(String(r[h] ?? '').trim()));
+    const firstText = headers.find((h) => mapping[h].role === 'ignore' && !looksLikeDate(h));
     if (firstText) mapping[firstText] = { role: 'name' };
   }
   return mapping;
@@ -175,8 +176,14 @@ export function rememberMapping(mapping, saved = {}) {
   return out;
 }
 
-/** Collapse rows into one record per person, summing (or taking the max of) each metric. */
-export function applyMapping(rows, mapping) {
+export const ROWS_METRIC = { key: '_rows', label: 'Entries (rows in file)', unit: 'count', agg: 'sum' };
+
+/**
+ * Collapse rows into one record per person, summing (or taking the max of) each metric.
+ * Also counts each person's rows (metric `_rows`), e.g. one row per opportunity.
+ * `opts.teamOf` (Map of lower-case name -> team) fills in teams the sheet doesn't have.
+ */
+export function applyMapping(rows, mapping, opts = {}) {
   const cols = Object.entries(mapping);
   const nameCol = cols.find(([, m]) => m.role === 'name')?.[0];
   if (!nameCol) throw new Error('Pick which column holds the person’s name.');
@@ -188,8 +195,9 @@ export function applyMapping(rows, mapping) {
     const name = String(r[nameCol] ?? '').trim();
     if (!name || /^(total|grand total|sum|average)$/i.test(name)) continue;
     const id = name.toLowerCase();
-    if (!byName.has(id)) byName.set(id, { name, team: '', points: null, metrics: {} });
+    if (!byName.has(id)) byName.set(id, { name, team: '', points: null, metrics: { _rows: 0 } });
     const p = byName.get(id);
+    p.metrics._rows += 1;
     const team = teamCol ? String(r[teamCol] ?? '').trim() : '';
     if (team && !p.team) p.team = team;
     if (pointsCol) {
@@ -203,7 +211,92 @@ export function applyMapping(rows, mapping) {
       p.metrics[m.key] = cur === undefined ? v : m.agg === 'max' ? Math.max(cur, v) : cur + v;
     }
   }
-  return [...byName.values()];
+  const people = [...byName.values()];
+  if (opts.teamOf) for (const p of people) if (!p.team) p.team = opts.teamOf.get(p.name.toLowerCase()) || '';
+  return people;
+}
+
+/* ---------- Workbooks ---------- */
+
+/**
+ * Which sheets of a workbook look like a table of people.
+ * `sheets` = [{ name, rowArrays }]. Returns the usable ones, fullest first.
+ */
+export function usableSheets(sheets) {
+  const out = [];
+  for (const sh of sheets) {
+    const arrays = (sh.rowArrays || []).filter((r) => r.some((c) => String(c).trim() !== ''));
+    if (arrays.length < 2) continue;
+    const { headers, rows } = toTable(arrays);
+    const mapping = guessMapping(headers, rows);
+    const nameCol = Object.keys(mapping).find((h) => mapping[h].role === 'name');
+    // Only sheets with a column that is clearly a person's name.
+    if (!nameCol || !NAME_RE.test(nameCol.trim().replace(/[^a-z\s_]/gi, ''))) continue;
+    const people = new Set(rows.map((r) => String(r[nameCol] ?? '').trim()).filter(Boolean));
+    if (!people.size) continue;
+    const hasTeam = Object.values(mapping).some((m) => m.role === 'team');
+    const filled = arrays.reduce((n, r) => n + r.filter((c) => String(c).trim()).length, 0);
+    out.push({ name: sh.name, rowArrays: arrays, people: people.size, hasTeam, filled });
+  }
+  return out.sort((a, b) => b.filled - a.filled);
+}
+
+/** Name -> team from every sheet that has both (staff lists first, as they hold the most people). */
+export function teamLookup(sheets) {
+  const map = new Map();
+  const used = [];
+  for (const sh of [...sheets].sort((a, b) => b.people - a.people)) {
+    if (!sh.hasTeam) continue;
+    const { headers, rows } = toTable(sh.rowArrays);
+    const mapping = guessMapping(headers, rows);
+    const nameCol = headers.find((h) => mapping[h].role === 'name');
+    const teamCol = headers.find((h) => mapping[h].role === 'team');
+    let added = 0;
+    for (const r of rows) {
+      const n = String(r[nameCol] ?? '').trim().toLowerCase();
+      const t = String(r[teamCol] ?? '').trim();
+      if (n && t && !map.has(n)) { map.set(n, t); added++; }
+    }
+    if (added) used.push(sh.name);
+  }
+  return map.size ? { sheet: used[0], sheets: used, map } : null;
+}
+
+/** What one row stands for, from the sheet name: "TODAY_Opps" -> "opps", otherwise "entries". */
+export function rowsWord(sheetName) {
+  const m = String(sheetName || '').match(/([A-Za-z]{3,}s)\s*$/);
+  return m ? m[1].toLowerCase() : 'entries';
+}
+
+/**
+ * Sensible scoring for a new file: its Points column, else the rules if they use the
+ * file's measures, else rank by the first measure (counts before money and time).
+ */
+export function suggestScoring(mapping, scoring, opts = {}) {
+  if (Object.values(mapping).some((m) => m.role === 'points')) return { ...scoring, mode: 'column' };
+  const metrics = metricsFromMapping(mapping);
+  const keys = new Set([...metrics.map((m) => m.key), ROWS_METRIC.key]);
+  if (scoring.mode === 'metric' && keys.has(scoring.metric)) return scoring;
+  if ((scoring.rules || []).some((r) => keys.has(r.metric))) return { ...scoring, mode: 'rules' };
+  // One row per opp/deal/call: rank by how many each person has.
+  if (opts.rowsRepeat) return { ...scoring, mode: 'metric', metric: ROWS_METRIC.key };
+  const pick = metrics.find((m) => m.unit === 'count' && m.agg !== 'max') || metrics[0] || ROWS_METRIC;
+  return { ...scoring, mode: 'metric', metric: pick.key };
+}
+
+/** Awards that fit a new file, when none of the current awards use its measures. */
+export function suggestAwards(mapping, awards, opts = {}) {
+  const metrics = metricsFromMapping(mapping);
+  const keys = new Set([...metrics.map((m) => m.key), ROWS_METRIC.key]);
+  if ((awards || []).some((a) => keys.has(a.metric))) return awards;
+  const clean = (l) => l.replace(/\s*\(.*?\)\s*/g, ' ').replace(/_/g, ' ').trim().toLowerCase();
+  const list = [];
+  if (opts.rowsRepeat || !metrics.length) list.push({ title: `Most ${opts.rowsLabel || 'entries'}`, metric: ROWS_METRIC.key, unit: 'count' });
+  for (const m of metrics) {
+    const word = m.agg === 'max' ? 'Biggest' : m.unit === 'count' ? 'Most' : 'Highest';
+    list.push({ title: `${word} ${clean(m.label)}`, metric: m.key, unit: m.unit });
+  }
+  return list.slice(0, 5);
 }
 
 /** Metric definitions (key, label, unit, agg) found in a mapping. */
@@ -234,6 +327,9 @@ export function scoreFromRules(metrics, rules) {
 }
 
 export function scorePlayers(players, scoring = {}) {
+  if (scoring.mode === 'metric') {
+    return players.map((p) => ({ ...p, score: Math.round(Number(p.metrics?.[scoring.metric] || 0) * 100) / 100 }));
+  }
   return players.map((p) => {
     const useColumn = scoring.mode === 'column' && p.points !== null && p.points !== undefined;
     return { ...p, score: useColumn ? Number(p.points) : scoreFromRules(p.metrics || {}, scoring.rules) };

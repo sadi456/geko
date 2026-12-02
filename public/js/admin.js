@@ -1,10 +1,10 @@
 // Geko settings page.
 import {
   parseCSV, toTable, guessMapping, rememberMapping, applyMapping, metricsFromMapping,
-  buildBoard, formatValue, findTeam, ROLES,
+  buildBoard, formatValue, findTeam, ROLES, ROWS_METRIC, usableSheets, teamLookup, suggestScoring, suggestAwards, rowsWord,
 } from './core.js';
 import { PALETTE, defaultLayout, inkFor } from './defaults.js';
-import { tileLabel, clashes } from './layout.js';
+import { tileLabel, clashes, withAllTeams } from './layout.js';
 import { load, save, pins, PinError, detectMode } from './store.js';
 import { demoState, sampleRows, SAMPLE_HEADERS } from './demo.js';
 
@@ -15,7 +15,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 
 let saved = null; // what the TVs show
 let draft = null; // what is being edited
-let pending = null; // an upload waiting for column confirmation: { headers, rows, mapping, source }
+let pending = null; // an upload waiting for confirmation: sheets, chosen sheet, rows, mapping, scoring
 let mode = 'local';
 
 /* ---------- Helpers ---------- */
@@ -72,24 +72,54 @@ async function readFile(file) {
   if (/\.(xlsx|xls|ods)$/i.test(name)) {
     const XLSX = await loadSheetJS();
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-    // Use the sheet with the most filled cells.
-    let best = null;
-    for (const sn of wb.SheetNames) {
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' });
-      const filled = rows.reduce((n, r) => n + r.filter((c) => String(c).trim()).length, 0);
-      if (!best || filled > best.filled) best = { rows, filled };
-    }
-    return { rowArrays: best ? best.rows : [], source: name };
+    const sheets = wb.SheetNames.map((sn) => ({ name: sn, rowArrays: XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' }) }));
+    return { sheets, source: name };
   }
-  return { rowArrays: parseCSV(await file.text()), source: name };
+  return { sheets: [{ name: name, rowArrays: parseCSV(await file.text()) }], source: name };
 }
 
-function startImport(rowArrays, source) {
-  const { headers, rows } = toTable(rowArrays);
-  if (!rows.length) { toast('That file has no rows Geko can read.', true); return; }
-  pending = { headers, rows, source, mapping: guessMapping(headers, rows, draft.mapping || {}) };
+/**
+ * Start an import from one or more sheets. With a workbook, Geko opens the sheet used last
+ * time (or the fullest one), offers the others in a picker, and borrows teams from any
+ * sheet that lists people with their team.
+ */
+function startImport(sheets, source, pickName) {
+  const usable = usableSheets(sheets);
+  if (!usable.length) { toast('Geko couldn’t find a list of people in that file.', true); return; }
+  const remembered = draft.config.lastSheet;
+  const sheet = usable.find((x) => x.name === pickName) || usable.find((x) => x.name === remembered) || usable[0];
+  const { headers, rows } = toTable(sheet.rowArrays);
+  const mapping = guessMapping(headers, rows, draft.mapping || {});
+  const hasTeam = Object.values(mapping).some((m) => m.role === 'team');
+  const lookup = hasTeam ? null : teamLookup(usable.filter((x) => x.name !== sheet.name));
+  pending = { sheets, usable, sheet: sheet.name, headers, rows, source, mapping, teamOf: lookup?.map || null, teamSheet: lookup?.sheet || '', teamSheets: lookup?.sheets.length || 0 };
+  const people = applyMapping(rows, mapping);
+  pending.rowsRepeat = rows.length > people.length;
+  pending.rowsLabel = rowsWord(sheet.name);
+  pending.scoring = suggestScoring(mapping, draft.config.scoring, { rowsRepeat: pending.rowsRepeat });
   renderMapper();
   $('#mapper').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** What the board will look like with the pending upload (nothing is changed yet). */
+function planImport() {
+  const players = applyMapping(pending.rows, pending.mapping, { teamOf: pending.teamOf });
+  const cfg = clone(draft.config);
+  const teamNames = [...new Set(players.map((p) => p.team).filter(Boolean))];
+  // A file with completely different teams replaces the old ones.
+  if (teamNames.length && !teamNames.some((t) => findTeam(cfg.teams, t) >= 0)) {
+    cfg.teams = teamNames.map((t, i) => ({ name: t, colourName: '', colour: PALETTE[i % PALETTE.length], captain: '', roster: [] }));
+  }
+  for (const t of teamNames) {
+    if (findTeam(cfg.teams, t) < 0) cfg.teams.push({ name: t, colourName: '', colour: PALETTE[cfg.teams.length % PALETTE.length], captain: '', roster: [] });
+  }
+  const fresh = [...metricsFromMapping(pending.mapping), { ...ROWS_METRIC, label: `Number of ${pending.rowsLabel} (rows)` }];
+  cfg.metrics = [...fresh, ...(cfg.metrics || []).filter((m) => !fresh.some((f) => f.key === m.key))];
+  cfg.scoring = pending.scoring;
+  cfg.awards = suggestAwards(pending.mapping, cfg.awards, { rowsRepeat: pending.rowsRepeat, rowsLabel: pending.rowsLabel });
+  cfg.layout = withAllTeams(cfg, cfg.layout);
+  cfg.lastSheet = pending.sheet;
+  return { players, cfg, teamNames };
 }
 
 function renderSteps() {
@@ -154,53 +184,59 @@ $('#map-table').addEventListener('input', (e) => {
   pending.mapping[h].label = e.target.value;
 });
 
+function rankOptions() {
+  const sc = pending.scoring;
+  const opts = [];
+  if (Object.values(pending.mapping).some((m) => m.role === 'points')) opts.push(['column:', 'The Points column']);
+  opts.push(['rules:', 'Points rules (More settings → Scoring)']);
+  for (const m of [...metricsFromMapping(pending.mapping), ROWS_METRIC]) opts.push([`metric:${m.key}`, m.key === '_rows' ? `Number of ${pending.rowsLabel}` : m.label]);
+  const cur = sc.mode === 'metric' ? `metric:${sc.metric}` : `${sc.mode}:`;
+  return opts.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
+}
+
 function renderImportPreview() {
   const out = $('#import-preview');
+  const sheetPick = pending.usable.length > 1
+    ? `<label class="field"><span>Sheet</span><select id="sheet-pick">${pending.usable.map((x) => `<option${x.name === pending.sheet ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`
+    : '';
   try {
-    const players = applyMapping(pending.rows, pending.mapping);
+    const { players, cfg, teamNames } = planImport();
     const trial = clone(draft);
+    trial.config = cfg;
     trial.data.players = players;
-    const usesPointsCol = Object.values(pending.mapping).some((m) => m.role === 'points');
-    trial.config.scoring.mode = usesPointsCol ? 'column' : 'rules';
-    const teamNames = [...new Set(players.map((p) => p.team).filter(Boolean))];
-    const newTeams = teamNames.filter((t) => findTeam(trial.config.teams, t) < 0);
-    const noTeam = players.filter((p) => !p.team || findTeam(trial.config.teams, p.team) < 0).length - players.filter((p) => newTeams.includes(p.team)).length;
     const board = buildBoard(trial);
+    const noTeam = players.filter((p) => !p.team).length;
     out.innerHTML = `
+      <div class="card choices">${sheetPick}
+        <label class="field"><span>Rank people by</span><select id="rank-by">${rankOptions()}</select></label>
+      </div>
       <div class="card"><h4>What Geko found</h4><ul>
-        <li><span class="num">${pending.rows.length}</span> rows from ${esc(pending.source)}</li>
-        <li><span class="num">${players.length}</span> people</li>
-        <li><span class="num">${teamNames.length}</span> teams${newTeams.length ? `, <strong>${newTeams.length} new</strong> (${esc(newTeams.join(', '))}) will be added` : ''}</li>
-        ${noTeam > 0 ? `<li class="warn-text">${noTeam} people have no team, so they only show in Top and Bottom lists</li>` : ''}
-        <li>Points: ${usesPointsCol ? 'taken from your Points column' : 'worked out from your scoring rules'}</li>
+        <li><span class="num">${pending.rows.length}</span> rows${pending.usable.length > 1 ? ` on the “${esc(pending.sheet)}” sheet` : ''}</li>
+        <li><span class="num">${players.length}</span> people in <span class="num">${teamNames.length}</span> teams${pending.teamSheet ? ` (teams taken from the “${esc(pending.teamSheet)}” sheet${pending.teamSheets > 1 ? ` and ${pending.teamSheets - 1} more` : ''})` : ''}</li>
+        ${noTeam > 0 ? `<li class="warn-text">${noTeam === 1 ? '1 person has' : `${noTeam} people have`} no team, so they only show in the Top list</li>` : ''}
+        <li>Awards: ${esc(cfg.awards.map((a) => a.title).join(', ') || 'none')}</li>
       </ul></div>
-      <div class="card"><h4>Top 5 with these settings</h4><ol>
+      <div class="card"><h4>Top 5</h4><ol>
         ${board.top.slice(0, 5).map((p) => `<li>${esc(p.name)} <span class="num">${p.score}</span></li>`).join('') || '<li>No points yet</li>'}
       </ol></div>`;
   } catch (err) {
-    out.innerHTML = `<div class="card"><h4>Can’t use this yet</h4><p class="warn-text">${esc(err.message)}</p></div>`;
+    out.innerHTML = `<div class="card choices">${sheetPick}</div><div class="card"><h4>Can’t use this yet</h4><p class="warn-text">${esc(err.message)}</p></div>`;
   }
+  $('#sheet-pick')?.addEventListener('change', (e) => startImport(pending.sheets, pending.source, e.target.value));
+  $('#rank-by')?.addEventListener('change', (e) => {
+    const [mode, metric] = e.target.value.split(':');
+    pending.scoring = mode === 'metric' ? { ...pending.scoring, mode, metric } : { ...pending.scoring, mode };
+    renderImportPreview();
+  });
 }
 
 function applyImport() {
-  let players;
-  try { players = applyMapping(pending.rows, pending.mapping); } catch (err) { toast(err.message, true); return false; }
-  const cfg = draft.config;
-  // Add teams Geko hasn't seen before.
-  for (const t of [...new Set(players.map((p) => p.team).filter(Boolean))]) {
-    if (findTeam(cfg.teams, t) < 0) {
-      const colour = PALETTE[cfg.teams.length % PALETTE.length];
-      cfg.teams.push({ name: t, colourName: '', colour, captain: '', roster: [] });
-    }
-  }
-  // Keep the measure list in step with the file.
-  const fresh = metricsFromMapping(pending.mapping);
-  const keep = (cfg.metrics || []).filter((m) => !fresh.some((f) => f.key === m.key));
-  cfg.metrics = [...fresh, ...keep];
-  if (Object.values(pending.mapping).some((m) => m.role === 'points')) cfg.scoring.mode = 'column';
-  else if (cfg.scoring.mode === 'column') cfg.scoring.mode = 'rules';
+  let plan;
+  try { plan = planImport(); } catch (err) { toast(err.message, true); return false; }
+  draft.config = plan.cfg;
   draft.mapping = rememberMapping(pending.mapping, draft.mapping || {});
-  draft.data = { players, source: pending.source, importedAt: new Date().toISOString() };
+  const src = pending.usable.length > 1 ? `${pending.source} (${pending.sheet})` : pending.source;
+  draft.data = { players: plan.players, source: src, importedAt: new Date().toISOString() };
   pending = null;
   renderAll();
   return true;
@@ -215,8 +251,8 @@ $('#cancel-import').addEventListener('click', () => { pending = null; renderMapp
 async function handleFile(file) {
   if (!file) return;
   try {
-    const { rowArrays, source } = await readFile(file);
-    startImport(rowArrays, source);
+    const { sheets, source } = await readFile(file);
+    startImport(sheets, source);
   } catch (err) {
     toast(err.message || 'That file could not be read.', true);
   }
@@ -229,12 +265,12 @@ drop.addEventListener('drop', (e) => { e.preventDefault(); handleFile(e.dataTran
 document.addEventListener('paste', (e) => {
   if (e.target.closest('input, textarea')) return;
   const text = e.clipboardData?.getData('text/plain');
-  if (text && /[\t,]/.test(text) && text.includes('\n')) startImport(parseCSV(text), 'pasted cells');
+  if (text && /[\t,]/.test(text) && text.includes('\n')) startImport([{ name: 'pasted cells', rowArrays: parseCSV(text) }], 'pasted cells');
 });
 
 $('#use-sample').addEventListener('click', () => {
   const rows = sampleRows();
-  startImport([SAMPLE_HEADERS, ...rows.map((r) => SAMPLE_HEADERS.map((h) => r[h]))], 'example data');
+  startImport([{ name: 'example data', rowArrays: [SAMPLE_HEADERS, ...rows.map((r) => SAMPLE_HEADERS.map((h) => r[h]))] }], 'example data');
 });
 
 $('#clear-data').addEventListener('click', (e) => {
@@ -297,9 +333,11 @@ $('#add-team').addEventListener('click', () => {
 /* ---------- SCORING ---------- */
 function renderScoring() {
   const s = draft.config.scoring;
-  $('#mode-rules').checked = s.mode !== 'column';
+  $('#mode-rules').checked = s.mode !== 'column' && s.mode !== 'metric';
   $('#mode-column').checked = s.mode === 'column';
-  $('#rule-table').classList.toggle('off', s.mode === 'column');
+  $('#mode-metric').checked = s.mode === 'metric';
+  $('#score-metric').innerHTML = metricOptions(s.metric);
+  $('#rule-table').classList.toggle('off', s.mode === 'column' || s.mode === 'metric');
   $('#rule-table tbody').innerHTML = (s.rules || []).map((r, i) => `
     <tr data-i="${i}">
       <td><select data-f="metric" aria-label="Measure">${metricOptions(r.metric)}</select></td>
@@ -310,6 +348,7 @@ function renderScoring() {
       <td><button class="icon-btn" type="button" data-del="${i}" aria-label="Remove rule">✕</button></td>
     </tr>`).join('');
 }
+$('#score-metric').addEventListener('change', (e) => { draft.config.scoring.metric = e.target.value; draft.config.scoring.mode = 'metric'; renderScoring(); touch(); });
 $$('input[name="score-mode"]').forEach((r) => r.addEventListener('change', (e) => { draft.config.scoring.mode = e.target.value; renderScoring(); touch(); }));
 $('#rule-table').addEventListener('input', (e) => {
   const tr = e.target.closest('tr');

@@ -132,6 +132,7 @@ input[type="color"] { padding: 2px; width: 52px; height: 38px; }
 
 .preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .preview .card { border-radius: 12px; padding: 14px 16px; background: var(--bg); min-width: 0; }
+.preview .card.choices { display: flex; flex-direction: column; gap: 12px; background: none; padding: 0; }
 .preview .card h4 { margin: 0 0 6px; font-size: 13px; font-weight: 650; color: var(--muted); }
 .preview ol, .preview ul { margin: 0; padding-left: 20px; }
 .preview .num { font-variant-numeric: tabular-nums; font-weight: 650; }
