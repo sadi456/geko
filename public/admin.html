@@ -7,23 +7,13 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap">
 <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
 <header class="top">
   <div class="top-inner">
     <a class="brand" href="index.html" title="Open the TV board"><span class="brand-mark">GK</span>Geko</a>
-    <nav class="tabs" id="tabs" aria-label="Settings sections">
-      <a href="#data">Data</a>
-      <a href="#teams">Teams</a>
-      <a href="#scoring">Scoring</a>
-      <a href="#awards">Awards</a>
-      <a href="#event">Event</a>
-      <a href="#branding">Branding</a>
-      <a href="#layout">Layout</a>
-      <a href="#access">Access</a>
-    </nav>
     <a class="btn ghost" href="index.html" id="open-tv">Open TV board</a>
   </div>
 </header>
@@ -31,55 +21,60 @@
 <main class="wrap" id="app" hidden>
   <p class="mode-note" id="mode-note"></p>
 
-  <!-- DATA -->
-  <section class="panel" id="data">
+  <!-- DATA: three steps -->
+  <section class="panel hero" id="data">
     <div class="panel-head">
-      <h2>Data</h2>
+      <h1>Update the TVs</h1>
       <p id="data-summary" class="muted"></p>
     </div>
+    <ol class="steps" aria-label="Steps">
+      <li id="step-1" class="on"><span>1</span>Upload your file</li>
+      <li id="step-2"><span>2</span>Check the columns</li>
+      <li id="step-3"><span>3</span>Show on TVs</li>
+    </ol>
     <label class="drop" id="drop" for="file">
       <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods" hidden>
-      <strong>Drop a CSV or Excel export here</strong>
-      <span>or click to choose a file. You can also paste spreadsheet cells anywhere on this page.</span>
+      <strong>Drop a CSV or Excel file here</strong>
+      <span>or click to choose one. You can also paste cells from a spreadsheet.</span>
     </label>
-    <div class="row-actions">
-      <button class="btn ghost" type="button" id="use-sample">Load the example data</button>
-      <button class="btn ghost danger" type="button" id="clear-data">Clear all scores</button>
+    <div class="row-actions quiet">
+      <button class="link" type="button" id="use-sample">Try it with example data</button>
+      <button class="link danger" type="button" id="clear-data">Clear all scores</button>
     </div>
     <div id="mapper" hidden>
-      <h3>Check the columns</h3>
-      <p class="muted">Geko matched each column for you. Change anything that looks wrong. It remembers your choices for the next upload of the same export.</p>
+      <div class="mapper-head">
+        <p class="muted">Geko matched each column. Change anything that looks wrong; it remembers your choices next time.</p>
+        <label class="check small"><input type="checkbox" id="map-advanced"> More options</label>
+      </div>
       <div class="table-scroll"><table class="grid-table" id="map-table">
-        <thead><tr><th>Column in your file</th><th>Example values</th><th>Use as</th><th>Label on screen</th><th>Combine rows by</th><th>Shown as</th></tr></thead>
+        <thead><tr><th>Column in your file</th><th>Example</th><th>Use as</th><th>Name on screen</th><th class="adv">Combine rows by</th><th class="adv">Shown as</th></tr></thead>
         <tbody></tbody>
       </table></div>
       <div class="preview" id="import-preview"></div>
       <div class="row-actions">
-        <button class="btn primary" type="button" id="apply-import">Use this data</button>
+        <button class="btn primary big" type="button" id="apply-import">Show on TVs</button>
         <button class="btn ghost" type="button" id="cancel-import">Cancel</button>
       </div>
     </div>
   </section>
 
+  <h2 class="more-title">More settings</h2>
+
   <!-- TEAMS -->
-  <section class="panel" id="teams">
-    <div class="panel-head">
-      <h2>Teams</h2>
-      <p class="muted">Team names must match the team column in your file. Geko adds new teams it finds automatically.</p>
-    </div>
+  <details class="panel more" id="teams">
+    <summary class="panel-head"><h2>Teams</h2>
+      <p class="muted">Team names must match the team column in your file. Geko adds new teams it finds automatically.</p></summary>
     <div class="table-scroll"><table class="grid-table" id="team-table">
       <thead><tr><th>Team name</th><th>Colour label</th><th>Colour</th><th>Captain</th><th>Players before data arrives (one per line)</th><th></th></tr></thead>
       <tbody></tbody>
     </table></div>
     <div class="row-actions"><button class="btn ghost" type="button" id="add-team">Add team</button></div>
-  </section>
+  </details>
 
   <!-- SCORING -->
-  <section class="panel" id="scoring">
-    <div class="panel-head">
-      <h2>Scoring</h2>
-      <p class="muted">How each person’s points are worked out.</p>
-    </div>
+  <details class="panel more" id="scoring">
+    <summary class="panel-head"><h2>Scoring</h2>
+      <p class="muted">How each person’s points are worked out.</p></summary>
     <fieldset class="choice">
       <legend class="sr">Points source</legend>
       <label><input type="radio" name="score-mode" id="mode-rules" value="rules"> Work out points from these rules</label>
@@ -91,24 +86,22 @@
     </table></div>
     <p class="muted small">Example: Dials, 1 point for every 100. Talk time is counted in minutes, so 1 point for every 60 with a max of 2.</p>
     <div class="row-actions"><button class="btn ghost" type="button" id="add-rule">Add rule</button></div>
-  </section>
+  </details>
 
   <!-- AWARDS -->
-  <section class="panel" id="awards">
-    <div class="panel-head">
-      <h2>Awards</h2>
-      <p class="muted">Each award shows whoever has the highest value for a measure.</p>
-    </div>
+  <details class="panel more" id="awards">
+    <summary class="panel-head"><h2>Awards</h2>
+      <p class="muted">Each award shows whoever has the highest value for a measure.</p></summary>
     <div class="table-scroll"><table class="grid-table" id="award-table">
       <thead><tr><th>Award title</th><th>Measure</th><th>Shown as</th><th>After the number</th><th></th></tr></thead>
       <tbody></tbody>
     </table></div>
     <div class="row-actions"><button class="btn ghost" type="button" id="add-award">Add award</button></div>
-  </section>
+  </details>
 
   <!-- EVENT -->
-  <section class="panel" id="event">
-    <div class="panel-head"><h2>Event</h2></div>
+  <details class="panel more" id="event">
+    <summary class="panel-head"><h2>Event</h2></summary>
     <div class="form-grid">
       <label class="field wide"><span>Rules and points (one per line)</span><textarea id="rules-text" rows="6"></textarea></label>
       <label class="field wide"><span>Schedule (one per line, start with the time, e.g. 10:00–12:30 Morning outreach)</span><textarea id="schedule-text" rows="6"></textarea></label>
@@ -117,11 +110,11 @@
       <label class="field"><span>TVs check for updates every (seconds)</span><input type="number" id="refresh-seconds" min="3" max="300"></label>
       <label class="check"><input type="checkbox" id="reveal-winner"> Reveal the winning team on screen</label>
     </div>
-  </section>
+  </details>
 
   <!-- BRANDING -->
-  <section class="panel" id="branding">
-    <div class="panel-head"><h2>Branding</h2><p class="muted">Swap these for each client or event.</p></div>
+  <details class="panel more" id="branding">
+    <summary class="panel-head"><h2>Look</h2><p class="muted">Swap these for each client or event.</p></summary>
     <div class="form-grid">
       <label class="field"><span>Event title</span><input type="text" id="b-title"></label>
       <label class="field"><span>Subtitle (team, office or date)</span><input type="text" id="b-subtitle"></label>
@@ -135,17 +128,16 @@
       </div>
       <label class="field"><span>Letters when there is no logo</span><input type="text" id="b-logotext" maxlength="4"></label>
       <label class="field colour"><span>Background</span><input type="color" id="b-bg"></label>
-      <label class="field colour"><span>Background glow</span><input type="color" id="b-bg2"></label>
-      <label class="field colour"><span>Tile colour</span><input type="color" id="b-panel"></label>
+            <label class="field colour"><span>Card colour</span><input type="color" id="b-panel"></label>
       <label class="field colour"><span>Accent</span><input type="color" id="b-accent"></label>
       <label class="field colour"><span>Text</span><input type="color" id="b-text"></label>
       <label class="check"><input type="checkbox" id="b-clock24"> 24-hour clock</label>
     </div>
-  </section>
+  </details>
 
   <!-- LAYOUT -->
-  <section class="panel" id="layout">
-    <div class="panel-head"><h2>Layout</h2><p class="muted">The TV screen is a grid of 5 columns and 6 rows. Place each tile by its column, row, width and height.</p></div>
+  <details class="panel more" id="layout">
+    <summary class="panel-head"><h2>Layout</h2><p class="muted">The TV screen is a grid of 5 columns and 6 rows. Place each tile by its column, row, width and height.</p></summary>
     <div class="layout-split">
       <div class="table-scroll"><table class="grid-table" id="layout-table">
         <thead><tr><th>Show</th><th>Tile</th><th>Shows</th><th>Column</th><th>Row</th><th>Width</th><th>Height</th><th></th></tr></thead>
@@ -158,18 +150,18 @@
       <button class="btn ghost" type="button" id="add-tile">Add tile</button>
       <button class="btn ghost" type="button" id="reset-layout">Reset to the standard layout</button>
     </div>
-  </section>
+  </details>
 
   <!-- ACCESS -->
-  <section class="panel" id="access">
-    <div class="panel-head"><h2>Access</h2></div>
+  <details class="panel more" id="access">
+    <summary class="panel-head"><h2>Access and backup</h2></summary>
     <div id="access-body"></div>
     <div class="row-actions">
       <button class="btn ghost" type="button" id="export">Download a backup</button>
       <label class="btn ghost" for="import-file">Restore a backup<input type="file" id="import-file" accept=".json" hidden></label>
       <button class="btn ghost" type="button" id="sign-out">Sign out on this device</button>
     </div>
-  </section>
+  </details>
 </main>
 
 <div class="savebar" id="savebar" hidden>

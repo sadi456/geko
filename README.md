@@ -8,8 +8,8 @@ Office TV leaderboards from a spreadsheet upload. Drop in a CSV or Excel export,
 
 | Page | What it does |
 | --- | --- |
-| `index.html` (TV board) | Team panels, team leaderboard, Top 10, Bottom 5, award tiles, winning team, in the lead, rules and schedule, title bar with logo and clock. Fits any screen size, hides the cursor, keeps the screen awake, and checks for new data every 10 seconds. Locked with a PIN. |
-| `admin.html` (Settings) | Upload a file (CSV, Excel, or pasted cells), check the column matching, then edit teams, scoring rules, awards, event rules and schedule, branding (logo, colours, title) and the tile layout. Locked with an admin PIN. |
+| `index.html` (TV board) | Team race, team cards, Top 10 and a row of awards, with a footer showing the logo, title, Now/Next from the schedule, and the clock. Bottom 5, rules, winning team and in-the-lead tiles can be switched on in Layout. Fits any screen size, hides the cursor, keeps the screen awake, and checks for new data every 10 seconds. Locked with a PIN. |
+| `admin.html` (Settings) | Three steps: upload a file (CSV, Excel, or pasted cells), check the columns, press **Show on TVs**. Teams, scoring rules, awards, event info, look (logo, colours, title), layout and access fold away under More settings. Locked with an admin PIN. |
 
 ### How uploads are sorted out
 - Finds the header row even with title rows above it.

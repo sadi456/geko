@@ -2,7 +2,7 @@
 // Hosted ("server") mode: the Cloudflare Worker API at /api/state, shared by every TV.
 // Preview ("local") mode: this browser's storage, used when no API is reachable.
 
-import { emptyState, defaultConfig } from './defaults.js';
+import { emptyState, defaultConfig, defaultLayout, LAYOUT_VERSION } from './defaults.js';
 
 const LS_STATE = 'geko:state';
 const LS_PIN = 'geko:pin';
@@ -25,6 +25,14 @@ export function upgrade(state) {
   cfg.branding = { ...def.branding, ...(cfg.branding || {}) };
   cfg.scoring = { ...def.scoring, ...(cfg.scoring || {}) };
   cfg.localPins = { ...def.localPins, ...(cfg.localPins || {}) };
+  // Boards saved before the redesign move to the new layout and colours.
+  if (((state.config && state.config.layoutVersion) || 1) < LAYOUT_VERSION) {
+    cfg.layout = defaultLayout();
+    cfg.layoutVersion = LAYOUT_VERSION;
+    if (cfg.branding.bg === '#3b1196' && cfg.branding.panel === '#3d0f86') {
+      Object.assign(cfg.branding, { bg: def.branding.bg, bg2: def.branding.bg2, panel: def.branding.panel, accent: def.branding.accent, text: def.branding.text });
+    }
+  }
   return { ...base, ...state, config: cfg, data: { ...base.data, ...(state.data || {}) }, mapping: state.mapping || {} };
 }
 

@@ -11,29 +11,29 @@ export function inkFor(hex) {
   return lum > 0.6 ? '#1b1037' : '#ffffff';
 }
 
-/** Default tile positions on a 5-column x 6-row grid (for up to 4 teams). */
+/** Default tile positions on a 5-column x 6-row grid. Tiles with show:false can be switched on in Settings. */
 export function defaultLayout() {
   return [
-    { id: 'team-0', type: 'team', ref: 0, col: 1, row: 1, w: 1, h: 3, show: true },
-    { id: 'team-1', type: 'team', ref: 1, col: 2, row: 1, w: 1, h: 3, show: true },
-    { id: 'team-2', type: 'team', ref: 2, col: 1, row: 4, w: 1, h: 3, show: true },
-    { id: 'team-3', type: 'team', ref: 3, col: 2, row: 4, w: 1, h: 3, show: true },
-    { id: 'winner', type: 'winner', col: 3, row: 1, w: 1, h: 1, show: true },
-    { id: 'award-0', type: 'award', ref: 0, col: 3, row: 2, w: 1, h: 1, show: true },
-    { id: 'award-1', type: 'award', ref: 1, col: 3, row: 3, w: 1, h: 1, show: true },
-    { id: 'award-2', type: 'award', ref: 2, col: 3, row: 4, w: 1, h: 1, show: true },
-    { id: 'award-3', type: 'award', ref: 3, col: 3, row: 5, w: 1, h: 1, show: true },
-    { id: 'award-4', type: 'award', ref: 4, col: 3, row: 6, w: 1, h: 1, show: true },
-    { id: 'teams', type: 'teams', col: 4, row: 1, w: 1, h: 2, show: true },
-    { id: 'bottom', type: 'bottom', col: 4, row: 3, w: 1, h: 1, show: true },
-    { id: 'top', type: 'top', col: 5, row: 1, w: 1, h: 3, show: true },
-    { id: 'rules', type: 'rules', col: 4, row: 4, w: 2, h: 2, show: true },
-    { id: 'leader', type: 'leader', col: 4, row: 6, w: 2, h: 1, show: true },
+    { id: 'race', type: 'race', col: 1, row: 1, w: 4, h: 2, show: true },
+    { id: 'team-0', type: 'team', ref: 0, col: 1, row: 3, w: 1, h: 3, show: true },
+    { id: 'team-1', type: 'team', ref: 1, col: 2, row: 3, w: 1, h: 3, show: true },
+    { id: 'team-2', type: 'team', ref: 2, col: 3, row: 3, w: 1, h: 3, show: true },
+    { id: 'team-3', type: 'team', ref: 3, col: 4, row: 3, w: 1, h: 3, show: true },
+    { id: 'top', type: 'top', col: 5, row: 1, w: 1, h: 5, show: true },
+    { id: 'awards', type: 'awards', col: 1, row: 6, w: 5, h: 1, show: true },
+    { id: 'rules', type: 'rules', col: 1, row: 1, w: 2, h: 2, show: false },
+    { id: 'bottom', type: 'bottom', col: 5, row: 4, w: 1, h: 2, show: false },
+    { id: 'winner', type: 'winner', col: 5, row: 1, w: 1, h: 1, show: false },
+    { id: 'leader', type: 'leader', col: 1, row: 1, w: 2, h: 1, show: false },
   ];
 }
 
+export const LAYOUT_VERSION = 2;
+
 export const TILE_NAMES = {
-  team: 'Team panel',
+  race: 'Team race',
+  team: 'Team card',
+  awards: 'Awards row',
   teams: 'Team leaderboard',
   top: 'Top 10',
   bottom: 'Bottom 5',
@@ -50,11 +50,11 @@ export function defaultConfig() {
       subtitle: 'Sales floor leaderboard',
       logo: '', // image as a data URL, set on the Settings page
       logoText: 'GK',
-      bg: '#3b1196',
-      bg2: '#5a1ec4',
-      panel: '#3d0f86',
-      accent: '#e8175d',
-      text: '#ffffff',
+      bg: '#11151f',
+      bg2: '#11151f',
+      panel: '#1a2030',
+      accent: '#8b7bff',
+      text: '#f3f4f8',
       clock24: true,
     },
     teams: [
@@ -102,6 +102,7 @@ export function defaultConfig() {
     bottomCount: 5,
     refreshSeconds: 10,
     layout: defaultLayout(),
+    layoutVersion: LAYOUT_VERSION,
     // Only used when Geko runs without a server (preview mode). On the hosted version
     // the PINs are server secrets and never stored here.
     localPins: { view: '', admin: '' },

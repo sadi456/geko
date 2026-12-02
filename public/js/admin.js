@@ -91,10 +91,22 @@ function startImport(rowArrays, source) {
   $('#mapper').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function renderSteps() {
+  const step = pending ? 2 : 1;
+  [1, 2, 3].forEach((n) => {
+    const li = $(`#step-${n}`);
+    li.classList.toggle('on', n === step);
+    li.classList.toggle('done', n < step);
+  });
+  $('#drop').hidden = Boolean(pending);
+}
+
 function renderMapper() {
   const box = $('#mapper');
+  renderSteps();
   if (!pending) { box.hidden = true; return; }
   box.hidden = false;
+  $('#map-table').classList.toggle('simple', !$('#map-advanced').checked);
   const roleLabel = { name: 'Person’s name', team: 'Team', points: 'Points', metric: 'Measure', ignore: 'Don’t use' };
   $('#map-table tbody').innerHTML = pending.headers.map((h, i) => {
     const m = pending.mapping[h];
@@ -105,8 +117,8 @@ function renderMapper() {
       <td class="samples" title="${esc(samples)}">${esc(samples)}</td>
       <td><select data-f="role" aria-label="Use ${esc(h)} as">${ROLES.map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${roleLabel[r]}</option>`).join('')}</select></td>
       <td>${isMetric ? `<input type="text" data-f="label" value="${esc(m.label)}" aria-label="Label for ${esc(h)}">` : ''}</td>
-      <td>${isMetric ? `<select data-f="agg" aria-label="Combine ${esc(h)}"><option value="sum"${m.agg !== 'max' ? ' selected' : ''}>Adding up</option><option value="max"${m.agg === 'max' ? ' selected' : ''}>Highest value</option></select>` : ''}</td>
-      <td>${isMetric ? `<select data-f="unit" aria-label="Show ${esc(h)} as">${unitOptions(m.unit)}</select>` : ''}</td>
+      <td class="adv">${isMetric ? `<select data-f="agg" aria-label="Combine ${esc(h)}"><option value="sum"${m.agg !== 'max' ? ' selected' : ''}>Adding up</option><option value="max"${m.agg === 'max' ? ' selected' : ''}>Highest value</option></select>` : ''}</td>
+      <td class="adv">${isMetric ? `<select data-f="unit" aria-label="Show ${esc(h)} as">${unitOptions(m.unit)}</select>` : ''}</td>
     </tr>`;
   }).join('');
   renderImportPreview();
@@ -171,7 +183,7 @@ function renderImportPreview() {
 
 function applyImport() {
   let players;
-  try { players = applyMapping(pending.rows, pending.mapping); } catch (err) { toast(err.message, true); return; }
+  try { players = applyMapping(pending.rows, pending.mapping); } catch (err) { toast(err.message, true); return false; }
   const cfg = draft.config;
   // Add teams Geko hasn't seen before.
   for (const t of [...new Set(players.map((p) => p.team).filter(Boolean))]) {
@@ -190,10 +202,13 @@ function applyImport() {
   draft.data = { players, source: pending.source, importedAt: new Date().toISOString() };
   pending = null;
   renderAll();
-  toast('Data ready. Press “Save and update TVs” to show it.');
+  return true;
 }
 
-$('#apply-import').addEventListener('click', applyImport);
+$('#apply-import').addEventListener('click', async () => {
+  if (applyImport()) await doSave('On the TVs now.');
+});
+$('#map-advanced').addEventListener('change', () => $('#map-table').classList.toggle('simple', !$('#map-advanced').checked));
 $('#cancel-import').addEventListener('click', () => { pending = null; renderMapper(); });
 
 async function handleFile(file) {
@@ -233,14 +248,15 @@ $('#clear-data').addEventListener('click', (e) => {
   b.textContent = 'Clear all scores';
   draft.data = { players: [], source: '', importedAt: new Date().toISOString() };
   renderAll();
-  toast('Scores cleared. Save to update the TVs.');
+  doSave('Scores cleared on the TVs.');
 });
 
 function renderDataSummary() {
   const d = draft.data;
-  const when = d.importedAt ? new Date(d.importedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  $('#data-summary').textContent = d.players.length
-    ? `${d.players.length} people from ${d.source || 'your last upload'}${when ? `, loaded ${when}` : ''}.`
+  const live = saved?.data || d;
+  const liveWhen = live.importedAt ? new Date(live.importedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  $('#data-summary').textContent = live.players.length
+    ? `The TVs are showing ${live.players.length} people from ${live.source || 'your last upload'}${liveWhen ? `, updated ${liveWhen}` : ''}.`
     : 'No scores yet. The TVs show zeros and TBC until you upload a file.';
 }
 
@@ -368,7 +384,7 @@ $('#refresh-seconds').addEventListener('input', (e) => { draft.config.refreshSec
 $('#reveal-winner').addEventListener('change', (e) => { draft.config.revealWinner = e.target.checked; touch(); });
 
 /* ---------- BRANDING ---------- */
-const BRAND_FIELDS = { 'b-title': 'title', 'b-subtitle': 'subtitle', 'b-logotext': 'logoText', 'b-bg': 'bg', 'b-bg2': 'bg2', 'b-panel': 'panel', 'b-accent': 'accent', 'b-text': 'text' };
+const BRAND_FIELDS = { 'b-title': 'title', 'b-subtitle': 'subtitle', 'b-logotext': 'logoText', 'b-bg': 'bg', 'b-panel': 'panel', 'b-accent': 'accent', 'b-text': 'text' };
 function renderBranding() {
   const b = draft.config.branding;
   for (const [id, k] of Object.entries(BRAND_FIELDS)) $(`#${id}`).value = b[k] || '';
@@ -526,20 +542,22 @@ $('#import-file').addEventListener('change', async (e) => {
 });
 
 /* ---------- Save ---------- */
-$('#save').addEventListener('click', async () => {
-  const btn = $('#save');
-  btn.disabled = true;
+async function doSave(message) {
+  const btns = [$('#save'), $('#apply-import')];
+  btns.forEach((b) => { b.disabled = true; });
   try {
     saved = await save(draft);
     if (mode === 'local' && saved.config.localPins.admin) pins.setAdmin(saved.config.localPins.admin);
     draft = clone(saved);
+    renderDataSummary();
     dirty();
-    toast('Saved. The TVs will update within a few seconds.');
+    toast(message);
   } catch (err) {
     toast(err.message, true);
     if (err instanceof PinError) showGate(err.message);
-  } finally { btn.disabled = false; }
-});
+  } finally { btns.forEach((b) => { b.disabled = false; }); }
+}
+$('#save').addEventListener('click', () => doSave('Saved. The TVs will update within a few seconds.'));
 $('#discard').addEventListener('click', () => { draft = clone(saved); pending = null; renderAll(); });
 window.addEventListener('beforeunload', (e) => { if (draft && dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
